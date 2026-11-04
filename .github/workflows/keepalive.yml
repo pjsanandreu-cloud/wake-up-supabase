@@ -1,0 +1,22 @@
+name: Keepalive GitHub
+
+on:
+  schedule:
+    # Se ejecuta el día 1 de cada mes a las 00:00 UTC
+    - cron: '0 0 1 * *'
+  workflow_dispatch: # Permite ejecutarlo a mano si quieres probar
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Necesario para poder hacer el commit
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Hacer commit vacío
+        run: |
+          git config --global user.name 'GitHub Actions'
+          git config --global user.email 'actions@github.com'
+          git commit --allow-empty -m "chore: keepalive [skip ci]"
+          git push
