@@ -9,7 +9,7 @@ jobs:
   ping-projects:
     runs-on: ubuntu-latest
     steps:
-      - name: Update keepalive on Supabase projects
+      - name: Upsert keepalive on Supabase projects
         env:
           SUPABASE_PROJECTS_JSON: ${{ secrets.SUPABASE_PROJECTS_JSON }}
         run: |
@@ -39,10 +39,13 @@ jobs:
                   print(f"⚠️ Skipping [{name}] — missing url or anon_key.")
                   continue
 
-              target_url = f"{url}/rest/v1/keepalive?id=eq.1"
-              print(f"🌐 Updating keepalive table: {name} ({url})")
+              # Quitamos el "?id=eq.1" porque ahora apuntamos a la tabla directamente
+              target_url = f"{url}/rest/v1/keepalive"
+              print(f"🌐 Pinging keepalive table: {name} ({url})")
 
-              payload = json.dumps({"pinged_at": now_iso}).encode("utf-8")
+              # 🔥 Añadimos el id=1 al payload
+              payload = json.dumps({"id": 1, "pinged_at": now_iso}).encode("utf-8")
+              
               req = urllib.request.Request(
                   target_url,
                   data=payload,
@@ -50,18 +53,18 @@ jobs:
                       "apikey": key,
                       "Authorization": f"Bearer {key}",
                       "Content-Type": "application/json",
-                      "Prefer": "return=minimal"
+                      "Prefer": "resolution=merge-duplicates" # 🔥 Esto hace el Upsert
                   },
-                  method="PATCH"
+                  method="POST" # 🔥 Cambiado de PATCH a POST
               )
 
               try:
                   with urllib.request.urlopen(req, timeout=20) as resp:
                       code = resp.getcode()
-                      print(f"✅ [{name}] updated successfully (HTTP {code}) — pinged_at set to {now_iso}\n")
+                      print(f"✅ [{name}] pinged successfully (HTTP {code}) — pinged_at set to {now_iso}\n")
               except urllib.error.HTTPError as e:
                   print(f"❌ [{name}] FAILED with HTTP {e.code}: {e.reason}")
-                  print(f"   Check RLS permissions for UPDATE or verify API key for this project.\n")
+                  print(f"   Check RLS permissions for INSERT/UPDATE or verify API key for this project.\n")
               except Exception as e:
                   print(f"❌ Connection error for [{name}]: {e}\n")
           '
